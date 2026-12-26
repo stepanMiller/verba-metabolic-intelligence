@@ -10,7 +10,7 @@ concurrency:
 jobs:
   qa:
     name: Local review (${{ matrix.engine }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 14
     strategy:
       fail-fast: false
