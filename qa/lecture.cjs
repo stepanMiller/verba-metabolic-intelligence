@@ -1,5 +1,5 @@
 // Run with 'node qa/lecture.cjs chromium' or 'node qa/lecture.cjs webkit'.
-// Tests the checked-out dist only. No deployment, screenshots or external page requests.
+// Tests the checked-out dist only. No deployment or external page requests. Optional local captures on CI.
 const { chromium, webkit } = require('playwright');
 const { createServer } = require('node:http');
 const { once } = require('node:events');
@@ -53,6 +53,13 @@ const run = async (browser,label,width,height,touch,base) => {
   const metrics={plans:0,gl:[],choices:0,gestures:[],maxOverflow:0,film:'unverified'};
   // Desktop keeps the original canvas mounted for both plans of a chapter.
   const section=n=>page.locator(touch?'section[data-n="'+n+'"]':'section.active');
+  const capture=async(n,state='')=>{
+    if(!process.env.GITHUB_ACTIONS||label!=='chromium')return;
+    if(width!==1440&&width!==390&&![9,11,18,22].includes(n))return;
+    await page.mouse.move(1,1);
+    await delay((n===11||n===12||n===18)?990:720);
+    await page.screenshot({type:'jpeg',quality:92,path:'captures/'+width+'x'+height+'-'+String(n).padStart(2,'0')+state+'.jpg'});
+  };
   const pressed = button=>button.getAttribute('aria-pressed');
   async function gesture(rect, horizontal=false, pinch=false) {
     const x=rect.x+rect.width*(pinch ? .5 : .32), y=Math.min(height-27,rect.y+rect.height*.56);
@@ -97,6 +104,7 @@ const run = async (browser,label,width,height,touch,base) => {
     verify(g.w>0&&g.h>0&&!g.lost,'WebGL2 buffer unavailable '+JSON.stringify(g));
     if(touch)verify(g.touch.includes('pan-y')||g.touch==='auto','Canvas blocks vertical touch '+g.touch);
     metrics.gl.push(n+'@'+g.w+'x'+g.h);
+    await capture(n);
     if(n===9||n===11){
       const toggle=s.locator('[data-a="set1"]');
       await toggle.click();verify(await pressed(toggle)==='true','Response toggle');
@@ -108,10 +116,18 @@ const run = async (browser,label,width,height,touch,base) => {
         await page.waitForFunction(pos=>document.querySelector('section.active .timeline')?.value!==pos,pos);
         await play.click();
       }else{
+        const flow=s.locator('[data-a="flow"]');
+        if(!(await flow.getAttribute('title')).startsWith('Приостановить'))await flow.click();
+        await flow.click();
+        verify((await flow.getAttribute('title')).startsWith('Продолжить'),'Flow did not pause');
+        await flow.click();
+        verify((await flow.getAttribute('title')).startsWith('Приостановить'),'Flow did not resume');
+        metrics.flow=true;
         for(let i=0;i<4;i++){
           const organ=s.locator('[data-a="organ'+i+'"]');
           if(await pressed(organ)!=='true')await organ.click();
           verify(await pressed(organ)==='true','Organ '+i);
+          if(width===1440||width===390)await capture(n,'-organ'+i);
         }
         await s.locator('[data-a=view]').click();
         await page.waitForFunction(()=>{
@@ -176,12 +192,14 @@ const run = async (browser,label,width,height,touch,base) => {
         verify(f.duration>65&&f.duration<68&&f.w>0&&!f.err,'MP4 '+JSON.stringify(f));metrics.film=f.duration;
       }finally{await page.keyboard.press('Escape')}
     });
+    await capture(0);
     if(cdp)await check('swipe',()=>gesture({x:0,y:0,width,height}));
     for(let n=1;n<=24;n++){
       const reached=await check('plan '+n,async()=>{
         await go(n);
         const s=section(n);
         const info=await s.evaluate(el=>{
+          if(el.dataset.n!==document.body.dataset.plan)throw Error('Mismatched displayed plan');
           const h=el.querySelector('h2'),box=h?.getBoundingClientRect();
           return {heading:h?.textContent?.trim(),layout:!!box&&box.width>0&&box.height>0&&box.left>=-2&&box.right<=innerWidth+2,
             overflow:Math.max(0,document.documentElement.scrollWidth-document.documentElement.clientWidth),
@@ -193,6 +211,7 @@ const run = async (browser,label,width,height,touch,base) => {
       });
       if(!reached){if(!touch)break;continue}
       if(n>=9&&n<=12)await check('3D '+n,()=>glTest(n));
+      if((n<9||n>12)&&![18,22].includes(n))await capture(n);
       const counts={2:3,4:2,7:2,13:2,15:3,16:2,18:4,19:2,21:2,22:3};
       if(counts[n])await check('switch '+n,async()=>{
         const s=section(n),choices=s.locator('.choices button');
@@ -204,6 +223,7 @@ const run = async (browser,label,width,height,touch,base) => {
           answers.add((await s.locator('.answer').innerText()).trim());
           const art={18:['pressure','lipids','smoke','family'],22:['walk','food','sleep']}[n];
           if(art){
+            await capture(n,'-'+art[i]);
             const im=s.locator('.artwork');
             verify(await im.getAttribute('src')==='art/'+art[i]+'.webp','Illustration '+i);
             verify(await im.evaluate(async el=>{await el.decode();return el.naturalWidth>0&&el.getBoundingClientRect().width>0}),'Broken image '+i);
@@ -228,6 +248,21 @@ const run = async (browser,label,width,height,touch,base) => {
         }
       });
     }
+    if(touch&&metrics.gl.length===4)await check('restore after rotation',async()=>{
+      await go(9);
+      await page.waitForFunction(zoom=>document.querySelector('section.active')?.model?.snapshot().zoom>=zoom,cdp?1.01:0.1);
+      verify(await pressed(section(9).locator('[data-a="set1"]'))==='true','Lost response after re-entry');
+      await page.setViewportSize({width:height,height:width});
+      await page.waitForFunction(w=>innerWidth===w&&+document.body.dataset.plan===9,height);
+      await delay(500);
+      verify(await section(9).evaluate(e=>e.classList.contains('active')&&Math.abs(e.getBoundingClientRect().top)<6),'Rotation changed plan');
+      await go(11);
+      await page.waitForFunction(()=>document.querySelector('section.active')?.model&&document.querySelector('section.active .loading').hidden);
+      verify(await pressed(section(11).locator('[data-a="set1"]'))==='true','Lost map response after re-entry');
+      await page.setViewportSize({width,height});await delay(450);
+      verify(await section(11).evaluate(e=>e.classList.contains('active')&&Math.abs(e.getBoundingClientRect().top)<6),'Map orientation changed plan');
+      metrics.returnAndRotate=true;
+    });
   }catch(e){issue(brief(e))}finally{
     if(browserErrors.length)log(key+' console '+[...new Set(browserErrors)].slice(0,3).join(' | '));
     log(key+' '+JSON.stringify(metrics));await context.close();

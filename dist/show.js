@@ -18,7 +18,10 @@ const goLink=n=>'#'+String(n).padStart(2,'0')
 let now=-1,ch=0,lab=null,entry=null,choice=0,sel=-1,reduced=false,token=0,raf=0,pauseTime=.05,tab=null
 const media=matchMedia('(prefers-reduced-motion: reduce)')
 let less=media.matches,scrollMode=useStory(),story=null,sections=[]
-function toggleMotion(){document.body.classList.toggle('still',less)}
+function toggleMotion(){
+ document.body.classList.toggle('still',less)
+ if(less)for(const s of $$('section.lab',stage))s.model?.pause?.()
+}
 toggleMotion()
 const menu=$('#menu')
 menu.innerHTML=btn('menu','Главы','menu','index')+btn('note','Заметки врача','note','',true)+btn('full','Полный экран','full','',true)
@@ -30,7 +33,7 @@ function footer(){
 }
 const cover='<p class="kicker rub">Инсулинорезистентность</p><h1>'+screens[0][1]+'</h1><p class="metadata">Интерактивная лекция <i></i> 12 глав <i></i> 22 минуты</p><div class="actions">'+btn('next','Начать лекцию','next','pill primary')+'<button class="watch" data-a="film"><b>'+icon('play')+'</b>Фильм <small>1:06</small></button></div>'
 function extra(k){
- if(interactions[k])return press('Сравнение',interactions[k].map(x=>x[0]),choice)+'<p class="out answer" aria-live="polite"></p>'
+ if(interactions[k])return press('Сравнение',interactions[k].map(x=>x[0]),choice)+'<p class="out answer" aria-live="polite"></p>'+(k==='risk'?'<div class="detail-key"><span></span></div>':'')
  switch(k){
  case 'question':return '<div class="nextline">'+jump(2,'Проследить путь глюкозы')+'</div>'
  case 'villi':return btn('why','Как работают ворсинки?','plus','line')
@@ -55,7 +58,7 @@ const explain={
 const captions={islet:'Выделение инсулина',fusion:'Пузырьки у мембраны',test:'Клетки крови',return:'Завтрак'}
 function art(d){
  let [l,,,a,alt,k,m]=d
- if(l.includes('lab'))return '<div class="space"><canvas tabindex="0" aria-label="'+alt+'. Поворот стрелками, масштаб плюсом и минусом"></canvas><div class="relations" hidden></div><span class="loading" role="status">Загружаем 3D…</span><div class="viewer">'+btn('explore','Осмотреть','eye','os')+btn('view','Ракурс врача','focus','',true)+btn('zoomout','Отдалить','minus','',true)+btn('zoomin','Приблизить','plus','',true)+'</div></div>'
+ if(l.includes('lab'))return '<div class="space"><canvas tabindex="0" aria-label="'+alt+'. Поворот стрелками, масштаб плюсом и минусом"></canvas><div class="relations" hidden></div><span class="loading" role="status">Загружаем 3D…</span><div class="viewer">'+btn('explore','Осмотреть','eye','os')+btn('view','Ракурс врача','focus','',true)+(k==='map'?btn('flow','Повторить движение по стрелке','reset','flow',true):'')+btn('zoomout','Отдалить','minus','',true)+btn('zoomin','Приблизить','plus','',true)+'</div></div>'
  if(l==='curves')return graph()
  if(k==='risk'||k==='habits'){
    const first=k==='risk'?'pressure':'walk'
@@ -73,7 +76,7 @@ function draw(n,hash=true){
  let keep=(Math.ceil(now/2)===Math.ceil(n/2)&&ch>=4&&ch<=5&&lab)
  if(entry)leaveStudy()
  if(keep){
-   now=n;document.body.dataset.plan=n; reduced=now%2===0
+   now=n;document.body.dataset.plan=n;$('.active',stage).dataset.n=n; reduced=now%2===0
    if(ch===4){lab.pause();lab.setResistance(reduced);if(reduced&&lab.time<.19)lab.seek(.89)}
    else {sel=reduced?3:-1;lab.select(sel)}
    updateLab(); footer(); announce(hash);return
@@ -150,6 +153,11 @@ function setChoice(i,s=$('.active',stage)){
    habits:['Работа мышц бедра при ходьбе','Овсяная каша с грушей и ягодами','Ночной отдых'],
    risk:['Сердце и аорта','Атеросклеротическая бляшка в стенке артерии','Внутренняя поверхность кровеносного сосуда','Два поколения семьи']
  }
+ if(k==='risk'){
+   const key=$('.detail-key',s)
+   key.hidden=i===3
+   $('span',key).textContent=['Сердце и аорта · увеличенный фрагмент','Частица ЛПНП и бляшка в стенке артерии · масштаб условный','Эндотелий · увеличенный фрагмент сосуда',''][i]
+ }
  if(k==='habits'){
    s.classList.toggle('night',i===2)
    if(s.classList.contains('active'))setTheme(s)
@@ -210,11 +218,17 @@ function dropLab(s){
   s.moment=s.model.time
   if(s.model===lab){cancelAnimationFrame(raf);lab=null}
   s.model.destroy();s.model=null
+  // Browsers cap the number of live WebGL contexts. Retire only detached scenes.
+  s.cleanup?.();s.cleanup=null
+  const retired=$('canvas',s).getContext('webgl2')
+  if(retired&&!retired.isContextLost())retired.getExtension('WEBGL_lose_context')?.loseContext()
  }
  s.cleanup?.()
  const can=$('canvas',s)
  if(!can.hidden){
-   can.replaceWith(can.cloneNode(false))
+   const clean=can.cloneNode(false)
+   clean.removeAttribute('width');clean.removeAttribute('height')
+   can.replaceWith(clean)
    $('.loading',s).hidden=false
  }
 }
@@ -270,7 +284,7 @@ function updateLab(){
    $$('.pick button',s).forEach((b,i)=>b.setAttribute('aria-pressed',i===sel))
    const rel=$('.relations',s)
    rel.hidden=sel>=0||!lab||!!entry
-   const endpoints=reduced?['Меньше глюкозы в мышцу','Больше глюкозы в кровь','Секреция может расти','Больше жирных кислот в кровь']:['Захват глюкозы','Снижение выработки глюкозы','Секреция инсулина','Замедление распада жира']
+   const endpoints=reduced?['Меньше глюкозы в мышцу','Выработка глюкозы снижается слабее','Секреция может расти','Распад жира тормозится слабее']:['Захват глюкозы','Снижение выработки глюкозы','Секреция инсулина','Замедление распада жира']
    rel.innerHTML=endpoints.map((v,i)=>'<span>'+v+'</span>').join('')
    out.textContent=sel<0?(reduced?'Если ткани слабее отвечают на инсулин, поджелудочная может усилить его выделение. Выберите ткань, чтобы увидеть её роль.':'Поджелудочная выделяет инсулин в кровь. Как на этот сигнал ответят три ткани? Выберите образец.'):response[sel][+reduced]
    if($('.offline img',s))$('.offline img',s).src='art/'+(['tile1','tile3','pancreas','tile4'][sel]||'hero')+'.webp'
@@ -288,10 +302,17 @@ function updateLab(){
   $$('.steps button',s).forEach((b,i)=>b.setAttribute('aria-pressed',i===idx))
   slider.setAttribute('aria-valuetext',phases[idx])
  }
- slider.oninput=()=>seek(slider.value/1000)
+ slider.oninput=()=>{
+   if(scrollMode&&s!==sections[now])story.pin(+s.dataset.n)
+   seek(slider.value/1000)
+ }
  if(live)raf=requestAnimationFrame(updateLab)
 }
-function seek(t){lab?.pause();pauseTime=t;lab?.seek(t);updateLab()}
+function seek(t){
+ const s=$('.active',stage)
+ if(!s||screens[now][5]!=='cell')return
+ s.moment=t;lab?.pause();pauseTime=t;lab?.seek(t);updateLab()
+}
 function play(){if(!lab)return;lab.playing?lab.pause():lab.play();updateLab()}
 function view(){if(ch===4)lab?.resetView();else{sel=-1;lab?.reset();updateLab()}}
 function study(){
@@ -333,7 +354,7 @@ function popup(k){
   '<h3>Визуальные материалы</h3><p>Степан Миллер · MILLER Studio для VERBA. Раскадровка Metabolic Intelligence, VERBA Heart, фильм VERBA IR v4. Сцену завтрака сняли Los Muertos Crew, <a href="https://www.pexels.com/license/" target="_blank" rel="noreferrer">Pexels</a>. Бытовой эпизод иллюстративный, состояние здоровья участников не описывается.</p><p>Анатомическая основа карты и фильма предоставлена BodyParts3D, The Database Center for Life Science (CC BY-SA 2.1 Japan) и Z-Anatomy (CC BY-SA 4.0). Адаптация MILLER Studio, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>. <a target="_blank" href="./map/licence-anatomie.txt">Атрибуция</a>. Микроскопические процессы представлены в условном масштабе. В главах 9 и 11 использованы также иллюстрации, созданные с применением ИИ. Изображения людей не описывают состояние их здоровья. <a target="_blank" href="./OFL.txt">Лицензия шрифтов</a>.</p>'
  }else if(k==='help'){
   title="Как вести лекцию"
-  content='<p>На телефоне и планшете листайте лекцию по вертикали. На компьютере используйте стрелки. Содержание позволяет сразу перейти к нужной главе.</p><p>В главах 05 и 06 начните движение пальцем по горизонтали для поворота модели. Вертикальное движение прокручивает страницу даже над моделью. Для масштаба используйте два пальца или колесо. «Осмотреть» запоминает текущий шаг. «К лекции» возвращает объяснение на паузе.</p><div class="keys">'+[['← →','Предыдущий и следующий план'],['Пробел','Пуск и пауза процесса или видео'],['1 / 2','Первое и второе состояния'],['R','Исходный ракурс'],['+ / −','Приблизить или отдалить'],['N / M','Заметки врача и главы'],['F','На весь экран'],['Esc','Закрыть окно или выйти из осмотра']].map(([x,y])=>'<div><b>'+x+'</b>'+y+'</div>').join('')+'</div><p>Стрелки в области 3D управляют камерой. Чтобы продолжить лекцию с клавиатуры, верните фокус за пределы модели клавишей Tab.</p>'+btn('motion',less?'Включить плавные переходы':'Уменьшить движение','eye','line')
+  content='<p>На телефоне и планшете листайте лекцию по вертикали. На компьютере используйте стрелки. Содержание позволяет сразу перейти к нужной главе.</p><p>В главах 05 и 06 начните движение пальцем по горизонтали для поворота модели. Вертикальное движение прокручивает страницу даже над моделью. Для масштаба используйте два пальца или колесо. На карте можно приостановить или повторить движение по стрелке. «Осмотреть» запоминает текущий шаг. «К лекции» возвращает объяснение на паузе.</p><div class="keys">'+[['← →','Предыдущий и следующий план'],['Пробел','Пуск и пауза процесса или видео'],['1 / 2','Первое и второе состояния'],['R','Исходный ракурс'],['+ / −','Приблизить или отдалить'],['N / M','Заметки врача и главы'],['F','На весь экран'],['Esc','Закрыть окно или выйти из осмотра']].map(([x,y])=>'<div><b>'+x+'</b>'+y+'</div>').join('')+'</div><p>Стрелки в области 3D управляют камерой. Чтобы продолжить лекцию с клавиатуры, верните фокус за пределы модели клавишей Tab.</p>'+btn('motion',less?'Включить плавные переходы':'Уменьшить движение','eye','line')
  }else if(k==='film'){
   title='Инсулинорезистентность'
   content='<video playsinline controls preload="metadata" src="art/verba-ir-v4.mp4" poster="art/breakfast.webp" aria-label="Фильм VERBA об инсулинорезистентности"><track kind="subtitles" src="art/subs.vtt" srclang="ru" label="Русский"></video>'
@@ -380,6 +401,7 @@ function act(a,b){
   case 'back':draw(now-1);break
   case 'next':draw(now+1);break
   case 'full':fullscreen();break
+  case 'flow':lab?.toggleFlow?.();break
   case 'play':play();break
   case 'again':seek(0);lab?.play();updateLab();break
   case 'explore':study();break
@@ -418,7 +440,8 @@ document.addEventListener('keydown',e=>{
  else if(e.code==='KeyM')popup('menu')
  else if(e.code==='KeyF')fullscreen()
  else if(lab&&['+','=','-','_'].includes(k))lab.nudge(0,0,['+','='].includes(k)?1.15:1/1.15)
- else if(k===' '&&ch===4&&lab)play()
+ else if(k===' '&&ch===5&&lab&&!entry&&!e.target.matches('button,input'))lab.toggleFlow()
+ else if(k===' '&&ch===4&&lab&&!e.target.matches('button,input'))play()
  else if(k===' '&&$('.active video'))excerpt()
  else if(k===' '&&!e.target.matches('button,input')&&now<24)draw(now+1)
  else return

@@ -36,3 +36,21 @@ jobs:
         run: node qa/lecture.cjs "${{ matrix.engine }}" "${{ matrix.group }}"
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
+      - name: Save unedited review captures
+        if: matrix.engine == 'chromium' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: VERBA-${{ matrix.group }}
+          path: captures/*.jpg
+          retention-days: 7
+          if-no-files-found: warn
+  safari:
+    name: Desktop Safari
+    runs-on: macos-15
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Exercise the lecture with the system Safari driver
+        run: python3 -u qa/safari.py

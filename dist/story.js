@@ -1,6 +1,7 @@
 // Keep native page scrolling. Camera gestures are scoped to the canvas.
-export const useStory=()=>matchMedia('(max-width: 800px), (orientation: portrait), (any-pointer: coarse) and (max-width: 1440px)').matches ||
-  (navigator.maxTouchPoints>1 && innerWidth<=1440)
+// iPadOS can report a desktop user agent even when a trackpad is connected.
+export const useStory=()=>matchMedia('(max-width: 800px), (pointer: coarse) and (max-width: 1440px)').matches ||
+  (navigator.maxTouchPoints>1 && /Macintosh|iPad|iPhone|iPod|Android/.test(navigator.userAgent))
 
 export function observeStory(sections, {focus,mount,unmount,exit}) {
   let pinned=null,scheduled=0,release=0

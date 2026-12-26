@@ -165,3 +165,26 @@ html.story:has(dialog[open]){overflow:hidden}
  .story .lab .choices button,.story .lab .pick button,.story .choices button{min-height:36px}
  .story .cover .actions .watch small{display:none}
 }
+
+/* Distinguish the enlarged detail from the anatomical window behind it. */
+[data-n="18"] .detail-key{display:flex;align-items:center;gap:.85em;max-width:28em;font-size:var(--small);color:var(--muted);line-height:1.43;margin-top:1.3em}
+[data-n="18"] .detail-key:before{content:'';width:2.3em;flex:none;height:1px;background:var(--wine)}
+[data-n="18"][data-choice="1"] .detail-key:before{
+ width:2.15em;aspect-ratio:1;height:auto;border-radius:50%;
+ background:radial-gradient(circle at 30% 25%,#fff7d4,transparent 32%),radial-gradient(circle at 44% 38%,#ffda89 5%,#d88d39 46%,#944320 62%,#ffd58a 65%,#8c462a 72%);
+ border:2px dotted #ad6638;box-shadow:0 3px 8px #a55a2233}
+[data-n="18"] article .out{min-height:4.55em}
+[data-n="18"][data-choice="3"] article .out{min-height:7.1em}
+[data-n="18"][data-choice="3"] .art:after{z-index:2;background:linear-gradient(90deg,var(--paper) 40%,#faf6efe6 45%,transparent 61%),linear-gradient(var(--paper),transparent 12%,transparent 80%,var(--paper))}
+.lab .viewer .flow{color:var(--silk);border-left:1px solid var(--rule);border-right:1px solid var(--rule)}
+.lab.exploring .flow{display:none}
+@media(orientation:portrait),(max-width:550px){
+ .story [data-n="18"] .detail-key{margin-top:.75em}
+ .story #stage [data-n="18"][data-choice="3"] article .out{min-height:6.6em}
+ .story .lab .viewer{max-width:98vw;gap:.25em;padding-inline:.45em}
+ .story .lab .viewer button.os{padding-inline:.38em}
+}
+@media(max-width:360px){
+ .story .lab .viewer button{min-width:36px}
+ .story .lab .viewer{gap:1px;padding-inline:.25em}
+}

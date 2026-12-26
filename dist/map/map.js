@@ -391,25 +391,47 @@ function circulation(canvas,reduce){
  const marker=text('div','','position:absolute;width:.44em;height:.44em;bottom:0;left:0;transform:translate(-50%,calc(50% - .5px));border-radius:100%;background:#ffe4c7;opacity:0');
  path.append(label,stroke,head,marker);lane.append(from,path,to);
  let prev='',pulse,arrival;
+ const control=canvas.parentElement.querySelector('[data-a="flow"]');
+ const showButton=()=>{
+  const playing=pulse?.playState==='running',paused=pulse?.playState==='paused';
+  const name=playing?'Приостановить движение по стрелке':paused?'Продолжить движение по стрелке':'Повторить движение по стрелке';
+  control.title=name;
+  control.setAttribute('aria-label',name);
+  control.querySelector('path').setAttribute('d',playing?'M8 5v14m8-14v14':paused?'M7 4l13 8-13 8Z':'M4 10a8.2 8.2 0 1 1 1.8 7M4 4v6h6');
+ };
+ function run(subdued,manual=false){
+  pulse?.cancel()
+  pulse=marker.animate([{left:'0%',opacity:0},{opacity:1,offset:.12},{opacity:1,offset:.83},{left:'100%',opacity:0}],{duration:subdued?1980:1280,delay:manual?0:330,iterations:2,easing:'ease-in-out'});
+  pulse.onfinish=showButton;showButton();
+ }
+ function pause(){if(pulse?.playState==='running'){pulse.pause();showButton()}}
+ function toggle(){
+  if(lane.hidden||!marker.animate)return;
+  if(pulse?.playState==='running')pause();
+  else if(pulse?.playState==='paused'){pulse.play();showButton()}
+  else run(lane.dataset.level==='low',true);
+ }
  function update(focus,reduced,w,h,inspecting){
-  const state=focus+':'+reduced+':'+inspecting;
+  const state=focus+':'+reduced+':'+inspecting+':'+canvas.closest('section').classList.contains('active');
   if(!inspecting){
    lane.style.fontSize=limit(w*.032,11,Math.min(24,Math.max(14,w*.019)))+'px';
    lane.style.top=(h*.045)+'px';
   }
   if(state===prev)return;
   prev=state;pulse?.cancel();arrival?.cancel();
-  lane.hidden=inspecting;
+  lane.hidden=inspecting;control.hidden=inspecting||!marker.animate;
+  showButton();
   if(lane.hidden)return;
   [from.textContent,label.textContent,to.textContent]=routes[focus<0?4:focus];
   // An illustrative pulse, always in the same direction. The selected
   // condition is explained in words, never inferred from an exact count.
   const subdued=focus<0?false:focus===0?reduced:!reduced;
+  lane.dataset.level=subdued?'low':'normal';
   path.style.color=subdued?'#eac1aa':'#ff9a8d';
   stroke.style.opacity=subdued?'.52':'.95';
-  if(!reduce&&!canvas.closest('.still')&&typeof lane.animate==='function'){
+  if(!reduce&&!canvas.closest('.still')&&canvas.closest('section').classList.contains('active')&&typeof lane.animate==='function'){
    arrival=lane.animate([{opacity:0},{opacity:1}],{duration:360,easing:'ease-out'});
-   pulse=marker.animate([{left:'0%',opacity:0},{opacity:1,offset:.12},{opacity:1,offset:.83},{left:'100%',opacity:0}],{duration:subdued?1980:1280,delay:330,iterations:2,easing:'ease-in-out'});
+   run(subdued);
   }
  }
  // Measure the label strip in CSS pixels. Long labels can wrap in narrow
@@ -431,7 +453,7 @@ function circulation(canvas,reduce){
   fields=[[clip(above),clip(start)],[clip(end),clip(below)]];
   return fields;
  }
- return {update,rows,destroy(){pulse?.cancel();arrival?.cancel();lane.remove()}};
+ return {update,rows,pause,toggle,destroy(){pulse?.cancel();arrival?.cancel();lane.remove()}};
 }
 
 export function mount(canvas,onPick=()=>{}){
@@ -642,5 +664,5 @@ export function mount(canvas,onPick=()=>{}){
   animation=null;focus=v.focus;zoom=v.zoom;turns=v.turns;
   weights=weights.map((_,i)=>+(i===focus));stopMotion();
  }
- return {ready,select,setResistance,reset,nudge,destroy,snapshot,restore};
+ return {ready,select,setResistance,reset,nudge,destroy,snapshot,restore,pause:flow.pause,toggleFlow:flow.toggle};
 }
