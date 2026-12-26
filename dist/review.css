@@ -197,3 +197,9 @@ html.story:has(dialog[open]){overflow:hidden}
  [data-n="18"] .detail-key{min-height:2.86em}
  [data-n="18"][data-choice="3"] article .out{min-height:calc(4.55em + 4.16 * var(--small))}
 }
+
+/* iOS: the document is the sole vertical scroll container. */
+html.story{height:auto!important;min-height:100%;overflow-x:hidden!important;overflow-y:auto!important;touch-action:pan-y}
+html.story body,html.story #stage{height:auto!important;min-height:0!important;overflow:visible!important;touch-action:pan-y}
+html.story #stage section{position:relative!important;height:auto!important;min-height:100svh;overflow:clip;touch-action:pan-y}
+html.story:has(dialog[open]){overflow-y:hidden!important}
