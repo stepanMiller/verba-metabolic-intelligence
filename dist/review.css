@@ -174,6 +174,9 @@ html.story:has(dialog[open]){overflow:hidden}
  background:radial-gradient(circle at 30% 25%,#fff7d4,transparent 32%),radial-gradient(circle at 44% 38%,#ffda89 5%,#d88d39 46%,#944320 62%,#ffd58a 65%,#8c462a 72%);
  border:2px dotted #ad6638;box-shadow:0 3px 8px #a55a2233}
 [data-n="18"] article .out{min-height:4.55em}
+@media(orientation:portrait) {
+ .story #stage section:is([data-n="18"],[data-n="22"]) article{min-height:clamp(292px,37svh,415px);justify-content:flex-start}
+}
 [data-n="18"][data-choice="3"] article .out{min-height:7.1em}
 [data-n="18"][data-choice="3"] .art:after{z-index:2;background:linear-gradient(90deg,var(--paper) 40%,#faf6efe6 45%,transparent 61%),linear-gradient(var(--paper),transparent 12%,transparent 80%,var(--paper))}
 .lab .viewer .flow{color:var(--silk);border-left:1px solid var(--rule);border-right:1px solid var(--rule)}

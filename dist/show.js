@@ -382,7 +382,21 @@ async function fullscreen(){
 function excerpt(){let v=$('.active video');if(v){if(v.paused)v.play().catch(()=>{});else v.pause()}}
 function act(a,b){
  if(['menu','note','refs','why','film','help'].includes(a)){popup(a);return}
- if(a.startsWith('set')){setChoice(+a.slice(3));return}
+ if(a.startsWith('set')){
+   setChoice(+a.slice(3))
+   // A switch can be tapped as soon as it enters the bottom of a phone screen.
+   // Keep the explanation in view without capturing scroll or moving an aligned plan.
+   if(scrollMode&&(now===18||now===22)){
+     const s=sections[now]
+     const last=$('.detail-key:not([hidden])',s)||$('.answer',s)
+     const more=last.getBoundingClientRect().bottom-innerHeight+16
+     if(more>1){
+       const room=$('.choices',s).getBoundingClientRect().top-$('header').getBoundingClientRect().bottom-8
+       if(room>0)window.scrollBy({top:Math.min(more,room),behavior:less?'instant':'smooth'})
+     }
+   }
+   return
+ }
  if(a.startsWith('organ')){let i=+a.slice(5);sel=i===sel?-1:i;lab?.select(sel);updateLab();return}
  if(a.startsWith('phase')){seek([.11,.3,.57,.89][+a.slice(-1)]);return}
  if(/^q\d/.test(a)){

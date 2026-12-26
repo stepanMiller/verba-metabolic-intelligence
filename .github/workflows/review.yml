@@ -38,7 +38,7 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: '1'
       - name: Save unedited review captures
         if: matrix.engine == 'chromium' && always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: VERBA-${{ matrix.group }}
           path: captures/*.jpg
@@ -46,11 +46,13 @@ jobs:
           if-no-files-found: warn
   safari:
     name: Desktop Safari
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 7
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: Prepare Safari WebDriver on temporary macOS runner
+        run: /usr/bin/safaridriver --enable
       - name: Exercise the lecture with the system Safari driver
         run: python3 -u qa/safari.py

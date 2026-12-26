@@ -56,6 +56,12 @@ const run = async (browser,label,width,height,touch,base) => {
   const capture=async(n,state='')=>{
     if(!process.env.GITHUB_ACTIONS||label!=='chromium')return;
     if(width!==1440&&width!==390&&![9,11,18,22].includes(n))return;
+    if(touch&&(n===18||n===22)) {
+      await delay(590);
+      const below=await section(n).locator('.answer').evaluate(e=>Math.round(e.getBoundingClientRect().bottom-innerHeight));
+      verify(below<3,'Answer falls outside viewport: '+below);
+      await go(n);
+    }
     await page.mouse.move(1,1);
     await delay((n===11||n===12||n===18)?990:720);
     await page.screenshot({type:'jpeg',quality:92,path:'captures/'+width+'x'+height+'-'+String(n).padStart(2,'0')+state+'.jpg'});
@@ -192,6 +198,8 @@ const run = async (browser,label,width,height,touch,base) => {
         verify(f.duration>65&&f.duration<68&&f.w>0&&!f.err,'MP4 '+JSON.stringify(f));metrics.film=f.duration;
       }finally{await page.keyboard.press('Escape')}
     });
+    verify((await page.locator('section.lab').evaluateAll(els=>els.every(s=>!s.ticket&&!s.model))),'Unexpected eager WebGL');
+    metrics.lazy=true;
     await capture(0);
     if(cdp)await check('swipe',()=>gesture({x:0,y:0,width,height}));
     for(let n=1;n<=24;n++){
@@ -214,6 +222,7 @@ const run = async (browser,label,width,height,touch,base) => {
       if((n<9||n>12)&&![18,22].includes(n))await capture(n);
       const counts={2:3,4:2,7:2,13:2,15:3,16:2,18:4,19:2,21:2,22:3};
       if(counts[n])await check('switch '+n,async()=>{
+        if(touch&&[18,22].includes(n))await delay(670);
         const s=section(n),choices=s.locator('.choices button');
         const count=await choices.count();
         verify(count===counts[n],'Choices '+count);
