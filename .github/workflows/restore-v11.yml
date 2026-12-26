@@ -1,0 +1,23 @@
+name: Restore verified VERBA release assets for review
+on:
+  push:
+    branches: ['review/v1.1']
+    paths: ['.github/workflows/restore-v11.yml']
+permissions:
+  contents: write
+jobs:
+  assets:
+    if: github.repository == 'stepanMiller/verba-metabolic-intelligence' && github.ref == 'refs/heads/review/v1.1'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Restore missing assets from the signed-off archive
+        run: |
+          curl -fsSL --retry 2 --output "$RUNNER_TEMP/source.zip" https://github.com/stepanMiller/verba-metabolic-intelligence/releases/download/v1.0/VERBA_Metabolic_Intelligence_v1.0.zip
+          echo "6701669ce7b288a9825d457cd95fbc464b83c078ac218f1fb96ac37870cdf558  $RUNNER_TEMP/source.zip" | sha256sum --check
+          unzip -qn "$RUNNER_TEMP/source.zip" 'dist/*'
+          git add -- dist
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git diff --cached --quiet || git commit -m "Restore the original film, artwork, fonts and 3D assets for review"
+          git push origin HEAD:refs/heads/review/v1.1
