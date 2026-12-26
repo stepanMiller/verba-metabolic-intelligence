@@ -1,4 +1,4 @@
-import {useStory,observeStory} from './story.js'
+import {useStory,observeStory} from './story.js?v=112'
 import {chapters,parts,times,screens,interactions,organNames,response,questions,replies} from './scenes.js'
 import {notes,refs,citations} from './script.js'
 const $=(s,e=document)=>e.querySelector(s), $$=(s,e=document)=>Array.from(e.querySelectorAll(s)), stage=$('main'), panel=$('#panel'), pad=n=>String(n).padStart(2,'0')
