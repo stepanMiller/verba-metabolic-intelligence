@@ -208,3 +208,9 @@ html.story:has(dialog[open]){overflow-y:hidden!important}
 html.story #stage section[data-n="22"][data-choice="2"] .art .feature{inset:0!important;width:100%!important;height:100%!important;mask-image:none;-webkit-mask-image:none}
 html.story #stage section[data-n="22"][data-choice="2"] .art .feature img.artwork{inset:0!important;width:100%!important;height:100%!important;object-fit:contain!important;object-position:center center!important;transform:none!important;scale:1!important;animation:none!important;mix-blend-mode:normal!important;opacity:1}
 html.story #stage section[data-n="22"][data-choice="2"] .art:after{background:linear-gradient(180deg,var(--bg),transparent 6%,transparent 94%,var(--bg))}
+
+/* Mobile interactive artwork: avoid nested compositing masks on WebKit. */
+html.story #stage section:is([data-n="18"],[data-n="22"]) .art{mask-image:none!important;-webkit-mask-image:none!important}
+html.story #stage section:is([data-n="18"],[data-n="22"]) .art .feature{mask-image:none!important;-webkit-mask-image:none!important;z-index:3;opacity:1;visibility:visible}
+html.story #stage section:is([data-n="18"],[data-n="22"]) .art .feature img.artwork{opacity:1!important;visibility:visible;mix-blend-mode:normal!important;animation:none!important;transform:none!important;object-fit:contain!important;object-position:center!important}
+html.story #stage section[data-n="18"][data-choice="3"] .art .feature{inset:0!important;width:100%!important;height:100%!important}
