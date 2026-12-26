@@ -53,7 +53,7 @@ h1,h2,h3{font:400 5.1em/.96 var(--serif);letter-spacing:-.045em;text-wrap:balanc
 h2{font-size:clamp(41px,5.25 * var(--unit),145px);line-height:.99}
 h2 em,h1 em{color:var(--wine);font-weight:400;letter-spacing:-.048em}
 h3{font-size:2em;letter-spacing:-.035em;line-height:1.04}
-.lead,.out,#out{font-size:1em;line-height:1.47;letter-spacing:-.016em;max-width:32em;text-wrap:pretty}
+.lead,.out,.answer{font-size:1em;line-height:1.47;letter-spacing:-.016em;max-width:32em;text-wrap:pretty}
 .lead{margin-top:1.4em}
 .out{font-size:.89em;color:var(--muted);margin-top:1.1em}
 .fine{font-size:var(--small);color:var(--muted);line-height:1.5;margin-top:1.4em;text-wrap:pretty}
@@ -153,7 +153,7 @@ input[type=range]{width:100%;cursor:pointer;accent-color:var(--wine);height:29px
 .lab .choices{margin:0;flex-wrap:nowrap}
 .lab .choices button,.lab .pick button{font-size:.93em}
 .lab h3{margin-top:1em;color:var(--wine);font-size:1.85em}
-.lab #out{margin-top:.9em;min-height:6.25em;font-size:.91em}
+.lab .answer{margin-top:.9em;min-height:6.25em;font-size:.91em}
 .lab .fine{font-size:var(--cap);max-width:33em}
 .tiny{font-size:.75em}
 .space{position:absolute;top:calc(var(--top)*.84);right:0;width:63.7%;bottom:calc(var(--bottom)*.82);isolation:isolate}
@@ -230,15 +230,15 @@ dialog.film{width:min(96vw,157dvh);padding:0;background:#130c0e;color:#fff7ee;ma
  .cover .kicker{margin-bottom:3dvh}.metadata,.actions{margin-top:4dvh}
  .circle{width:clamp(36px,7.7dvh,46px)}
  .pill{min-height:38px;padding:.78em 1.5em}
- .lab h2{font-size:6.8dvh}.lab .micro,.lab h3,.lab .fine,.lab #out{margin-top:.62em}
+ .lab h2{font-size:6.8dvh}.lab .micro,.lab h3,.lab .fine,.lab .answer{margin-top:.62em}
  .lab .choices button,.lab .pick button,.choices button{min-height:32px;padding:.42em .7em;font-size:12px}
- .steps button{min-height:29px}.lab #out{min-height:4.6em}
+ .steps button{min-height:29px}.lab .answer{min-height:4.6em}
  .plot{margin:.7em auto 0}.plot svg{height:17dvh}.graph .fine{margin-top:.5em}
  .toc{grid-template-columns:1fr;gap:0}.toc button{min-height:3.2em}
  .brand{display:none}.where{max-width:25vw;white-space:normal}.pick{margin:.55em 0}
 }
 
-@media(max-width:800px) and (min-height:635px),(max-aspect-ratio:10/11){
+@media(max-width:550px),(orientation:portrait){
  :root{--top:clamp(56px,8.1dvh,86px);--bottom:clamp(64px,9dvh,92px);--font:clamp(15px,3.9vw,22px);--cap:clamp(10px,2.55vw,15px);--small:clamp(12px,3vw,17px);--edge:6vw}
  header,footer{left:var(--edge);right:var(--edge)}
  nav{gap:1px;margin-right:-1.6vw}
@@ -258,7 +258,7 @@ dialog.film{width:min(96vw,157dvh);padding:0;background:#130c0e;color:#fff7ee;ma
  .active article{animation:appear .45s}
  .kicker{margin-bottom:1.05em;letter-spacing:.115em}
  h2{font-size:clamp(34px,min(10.4vw,5.7dvh),78px);line-height:.99;text-wrap:pretty}
- .lead,.out,#out{max-width:none;line-height:1.42;margin-top:.83em}
+ .lead,.out,.answer{max-width:none;line-height:1.42;margin-top:.83em}
  .fine{font-size:var(--small);margin-top:.72em}
  .line{font-size:.95em;margin-top:.83em;min-height:36px}
  .choices,.pick,[data-n] .choices{margin-top:1em;font-size:clamp(13px,3.24vw,18px)}
@@ -298,7 +298,7 @@ dialog.film{width:min(96vw,157dvh);padding:0;background:#130c0e;color:#fff7ee;ma
  .lab .micro{margin-top:.65em;font-size:.79em}
  .lab .choices{margin-top:0}
  .lab h3{font-size:1.54em;margin-top:.51em}
- .lab #out{font-size:.96em;min-height:4.15em;margin-top:.5em}
+ .lab .answer{font-size:.96em;min-height:4.15em;margin-top:.5em}
  .lab .fine{margin-top:.5em;font-size:clamp(11px,2.9vw,16px);max-width:none}
  .steps button{min-height:33px}
  .pick{margin:.6em 0;gap:.18em .9em}
@@ -343,10 +343,10 @@ button[aria-pressed=true]:hover:not(.steps button){color:var(--bg);background:va
  .cover .art img,.portrait .art img{top:6%;height:101%}
  .cover .art:after,.portrait .art:after{background:linear-gradient(90deg,var(--paper) 1%,#faf6efb3 36%,transparent 57%),linear-gradient(var(--paper) 5.9%,transparent 7.5%,transparent 80%,var(--paper))}
  .lab .viewer{bottom:0}
- .lab #out{min-height:6.3em}
+ .lab .answer{min-height:6.3em}
  .curves h2{font-size:calc(4.6 * var(--unit))}
 }
-@media(max-width:800px) and (min-height:635px),(max-aspect-ratio:10/11){
+@media(max-width:550px),(orientation:portrait){
  .cover article{left:0}
  .portrait .art img,.cover .art img{object-position:81% top}
  .cover .art:after,.portrait .art:after{inset:-1px;background:linear-gradient(var(--bg) 0%,transparent 4%,transparent 81%,var(--bg) 99.2%)}

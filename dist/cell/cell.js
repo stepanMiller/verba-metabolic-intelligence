@@ -538,14 +538,25 @@ void main(){
 }`;
 // One static set of indexed meshes and two GPU passes. Geometry is shared
 // between both conditions, including the receptor, insulin and glucose.
-let modelData,noiseData;
+let modelData,noiseData,eviction;
+function releaseCache(){
+ // Two neighbouring plans use the same mesh. Keep the CPU copy briefly for
+ // an immediate remount, then let go of all off-screen geometry and noise.
+ clearTimeout(eviction);
+ eviction=setTimeout(()=>{modelData=noiseData=null},2500);
+}
 function renderer(gl){
+ clearTimeout(eviction);
  const cleanup=[];
  function own(kind){
   const item=gl["create"+kind]();
   cleanup.push(()=>gl["delete"+kind](item));return item;
  }
- function dispose(){for(const free of cleanup.reverse())free();cleanup.length=0}
+ function dispose(){
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindVertexArray(null);gl.useProgram(null);
+  for(const free of cleanup.reverse())free();
+  cleanup.length=0
+ }
  function program(v,f,locations){
   const P=own("Program");
   for(const [kind,src] of [[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){
@@ -633,7 +644,8 @@ export function mount(canvas){
  let clock=0,start=performance.now(),yaw=0,pitch=0,zoom=1;
  let frame=0,timer=0,fast=false,previous=0,slow=0,budget=737280;
  const touches=new Map(),listeners=[],oldTouch=canvas.style.touchAction;
- canvas.style.touchAction="none";
+ canvas.style.touchAction="pan-y";
+ let axis='';
  function listen(obj,type,fn,opts){
   obj.addEventListener(type,fn,opts);
   listeners.push(()=>obj.removeEventListener(type,fn,opts))
@@ -685,12 +697,21 @@ export function mount(canvas){
  }
  listen(canvas,'pointerdown',e=>{
   if(e.button!==0)return;
+  if(!touches.size)axis=e.pointerType==='touch'?'pending':'free';
   touches.set(e.pointerId,point(e));
-  canvas.setPointerCapture(e.pointerId)
+  if(touches.size>1)axis='pinch';
+  if(e.pointerType!=='touch')canvas.setPointerCapture(e.pointerId)
  });
  listen(canvas,'pointermove',e=>{
   let prev=touches.get(e.pointerId);
-  if(!prev)return;
+  if(!prev||axis==='scroll')return;
+  if(axis==='pending'){
+   const dx=abs(e.clientX-prev[0]),dy=abs(e.clientY-prev[1]);
+   if(max(dx,dy)<6)return;
+   axis=dx>dy*1.15?'orbit':'scroll';
+   if(axis==='scroll')return;
+  }
+  if(axis==='pinch'&&touches.size<2)return;
   const d=touches.size>=2?span():0;
   touches.set(e.pointerId,point(e));
   move();
@@ -702,6 +723,7 @@ export function mount(canvas){
  });
  for(const type of ['pointerup','pointercancel','lostpointercapture'])listen(canvas,type,e=>touches.delete(e.pointerId));
  listen(canvas,'wheel',e=>{
+  if(!e.ctrlKey&&canvas.closest('[data-scroll-story]'))return;
   e.preventDefault();move();
   orbit(0,0,Math.exp(-clamp(e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?220:1),-184,184)*.0017))
  },{passive:false});
@@ -729,8 +751,13 @@ export function mount(canvas){
    observer?.disconnect();for(const remove of listeners)remove();
    canvas.style.touchAction=oldTouch;
    clearTimeout(timer);cancelAnimationFrame(frame);
+   for(const id of touches.keys())if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);
+   touches.clear();
    if(!lost)gpu.dispose();
-   touches.clear()
+   gpu=null;
+   // Release the backing store, keeping this HTMLCanvasElement reusable.
+   canvas.width=canvas.height=1;
+   releaseCache()
   }
  }
 }

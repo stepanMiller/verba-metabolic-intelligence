@@ -197,10 +197,10 @@ function turn(yaw,pitch,roll){
  return [c*z,d*w+t*s*z,t*w-d*s*z, -c*w,d*z-t*s*w,t*z+d*s*w, s,-t*c,d*c];
 }
 // A support estimate keeps the specimens inside their own fields during orbit.
-function fitView(xyz,m,x,y,w,h){
+function fitView(xyz,m,x,y,w,h,bounds){
  const padX=.99*w,padY=.99*h;
  const left=x===0?-padX:x<0?-padX:0,right=x===0?padX:x<0?0:padX;
- const bottom=y===0?-padY:y<0?-padY:0,top=y===0?padY:y<0?0:padY;
+ const bottom=bounds?.[0]??(y===0?-padY:y<0?-padY:0),top=bounds?.[1]??(y===0?padY:y<0?0:padY);
  const dl=x-left,dr=right-x,db=y-bottom,dt=top-y;
  let factor=0;
  for(let j=0;j<xyz.length;j+=33){
@@ -211,17 +211,18 @@ function fitView(xyz,m,x,y,w,h){
  }
  return .971/factor;
 }
-function layout(a,weights,turns=initial(),zoom=1,assets=null){
+function layout(a,weights,turns=initial(),zoom=1,assets=null,rows=null){
  const all=weights.reduce((s,v)=>s+v,0);
  return weights.map((v,i)=>{
-   const h=[.46,.462,-.466,-.468][i],x=[-.493,.486,-.484,.488][i]*a;
+   const row=rows?.[i<2?0:1];
+   const h=row?(row[0]+row[1])*.5:[.46,.462,-.466,-.468][i],x=[-.493,.486,-.484,.488][i]*a;
    const near=all-v, scale=Math.min(.433*a,[.91,.647,.91,.72][i]);
    const rot=turn(turns[i][0]+[-.19,-.04,-.075,-.16][i],turns[i][1]+[.07,.045,.064,-.12][i],[.108,.047,-.013,-.045][i]);
    const close=Math.min(.833*a,[1.74,1.24,1.84,1.43][i]);
    let overview=scale*(1+(zoom-1)*.276);
    let fitted=close;
    if(assets){
-     if(v<1)overview=Math.min(overview,fitView(assets[i].xyz,rot,x,h,a,1));
+     if(v<1)overview=Math.min(overview,fitView(assets[i].xyz,rot,x,h,a,1,row));
      if(v>0)fitted=Math.min(fitted,fitView(assets[i].xyz,rot,0,0,a,1));
    }
    const size=mix(overview*(1-.26*near),Math.min(3.10,fitted*zoom),v);
@@ -271,10 +272,15 @@ async function loadPart(i,signal){
  }
  return preparePart(data);
 }
-async function loadSurface(name){
+async function loadSurface(name,signal){
  const img=new Image();
- img.src=new URL('./'+name+'.webp',import.meta.url).href;
- await img.decode();return img;
+ signal.throwIfAborted?.();
+ const stop=()=>img.removeAttribute('src');
+ signal.addEventListener('abort',stop,{once:true});
+ try{
+  img.src=new URL('./'+name+'.webp',import.meta.url).href;
+  await img.decode();return img;
+ }finally{signal.removeEventListener('abort',stop)}
 }
 function buildGPU(gl,parts,images){
  const cleanup=[];
@@ -357,6 +363,77 @@ function buildGPU(gl,parts,images){
  }catch(err){destroy();throw err;}
 }
 
+// Link the chosen specimen to the circulation. Positions describe the
+// direction of transfer, not a measured rate, concentration or organ size.
+// Tissue physiology: NIDDK Insulin Resistance & Prediabetes, PMC6170977.
+const routes=[
+ ['Кровь','Глюкоза','Мышца'],
+ ['Печень','Глюкоза','Кровь'],
+ ['Бета-клетки','Инсулин','Кровь'],
+ ['Жировая ткань','Жирные кислоты','Кровь'],
+ ['Поджелудочная','Инсулин','Три ткани']
+];
+function circulation(canvas,reduce){
+ const lane=document.createElement('div');
+ lane.className='exchange';
+ lane.setAttribute('aria-hidden','true');
+ lane.style.cssText='position:absolute;z-index:2;inset:0 0 auto;display:flex;justify-content:center;align-items:flex-end;pointer-events:none;color:#fff6e7;line-height:1.25;gap:.75em;white-space:nowrap;text-shadow:0 1px 4px #170b0e';
+ lane.hidden=true;canvas.after(lane);
+ const text=(tag,content,style)=>{
+  const node=document.createElement(tag);
+  node.style.cssText=style;node.textContent=content;return node;
+ };
+ const from=text('span','',''),to=text('span','','');
+ const path=text('div','','position:relative;text-align:center;align-self:flex-end;flex:0 1 32%;min-width:max-content;max-width:16em;transform:translateY(-.59em);color:var(--silk,#ff9a8d)');
+ const label=text('span','','display:block;font-size:.95em;padding:0 .25em .35em');
+ const stroke=text('div','','position:relative;width:100%;height:1px;background:currentColor;opacity:.75');
+ const head=text('div','','position:absolute;right:0;bottom:0;width:.5em;height:.5em;transform:translate(-.11em,calc(50% - .5px)) rotate(45deg);border-top:1px solid;border-right:1px solid');
+ const marker=text('div','','position:absolute;width:.44em;height:.44em;bottom:0;left:0;transform:translate(-50%,calc(50% - .5px));border-radius:100%;background:#ffe4c7;opacity:0');
+ path.append(label,stroke,head,marker);lane.append(from,path,to);
+ let prev='',pulse,arrival;
+ function update(focus,reduced,w,h,inspecting){
+  const state=focus+':'+reduced+':'+inspecting;
+  if(!inspecting){
+   lane.style.fontSize=limit(w*.032,11,Math.min(24,Math.max(14,w*.019)))+'px';
+   lane.style.top=(h*.045)+'px';
+  }
+  if(state===prev)return;
+  prev=state;pulse?.cancel();arrival?.cancel();
+  lane.hidden=inspecting;
+  if(lane.hidden)return;
+  [from.textContent,label.textContent,to.textContent]=routes[focus<0?4:focus];
+  // An illustrative pulse, always in the same direction. The selected
+  // condition is explained in words, never inferred from an exact count.
+  const subdued=focus<0?false:focus===0?reduced:!reduced;
+  path.style.color=subdued?'#eac1aa':'#ff9a8d';
+  stroke.style.opacity=subdued?'.52':'.95';
+  if(!reduce&&!canvas.closest('.still')&&typeof lane.animate==='function'){
+   arrival=lane.animate([{opacity:0},{opacity:1}],{duration:360,easing:'ease-out'});
+   pulse=marker.animate([{left:'0%',opacity:0},{opacity:1,offset:.12},{opacity:1,offset:.83},{left:'100%',opacity:0}],{duration:subdued?1980:1280,delay:330,iterations:2,easing:'ease-in-out'});
+  }
+ }
+ // Measure the label strip in CSS pixels. Long labels can wrap in narrow
+ // viewports, so the available space is different in the two conditions.
+ const captions=canvas.parentElement?.querySelector('.relations');
+ const toolbar=canvas.parentElement?.querySelector('.viewer');
+ let fields;
+ function rows(h){
+  if(!captions||captions.hidden||captions.children.length!==4)return fields;
+  const [a,,b]=captions.children;
+  const frame=canvas.getBoundingClientRect();
+  const local=pos=>(pos-frame.top)*h/frame.height;
+  const start=local(lane.getBoundingClientRect().bottom)+4;
+  const above=local(a.getBoundingClientRect().top)-2;
+  const below=local(b.getBoundingClientRect().bottom)+2;
+  const end=toolbar?Math.min(h-3,local(toolbar.getBoundingClientRect().top)-2):h-3;
+  if(above-start<30||end-below<30)return null;
+  const clip=px=>1-2*px/h;
+  fields=[[clip(above),clip(start)],[clip(end),clip(below)]];
+  return fields;
+ }
+ return {update,rows,destroy(){pulse?.cancel();arrival?.cancel();lane.remove()}};
+}
+
 export function mount(canvas,onPick=()=>{}){
  const gl=canvas.getContext('webgl2',{alpha:false,depth:true,stencil:false,antialias:true,powerPreference:'high-performance'});
  if(!gl)throw Error('Для метаболической карты требуется WebGL 2');
@@ -364,7 +441,15 @@ export function mount(canvas,onPick=()=>{}){
  const reduce=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
  const listen=(type,fn)=>canvas.addEventListener(type,fn,{signal,passive:false});
  const oldTouch=canvas.style.touchAction,oldCursor=canvas.style.cursor;
- canvas.style.touchAction='none';canvas.style.cursor='grab';
+ canvas.style.touchAction='pan-y';canvas.style.cursor='grab';
+ const flow=circulation(canvas,reduce);
+ let reduced=false,axis='';
+ const inspecting=()=>!!canvas.closest('.exploring');
+ function setResistance(value){
+  if(disposed)return;
+  reduced=!!value;
+  requestFrame();
+ }
  delete canvas.dataset.error;
  canvas.dataset.ready='false';
  let gpu=null,assets,images,disposed=false,lost=false;
@@ -399,7 +484,21 @@ export function mount(canvas,onPick=()=>{}){
   if(canvas.width!==width)canvas.width=width;
   if(canvas.height!==height)canvas.height=height;
   aspect=width/height;
-  views=layout(aspect,weights,turns,zoom,assets);
+  const free=inspecting();
+  flow.update(focus,reduced,w,h,free);
+  const rows=free?null:flow.rows(h);
+  views=layout(aspect,weights,turns,zoom,assets,rows);
+  if(!free){
+   // Reserve a clear strip above the specimen. Apply the same transform
+   // to the picking projection so a touch still follows the visible mesh.
+   const reserve=limit(.055+39/h,.12,.28);
+   views.forEach((view,i)=>{
+    const inset=reserve*weights[i];
+    const upper=!rows&&i<2?reserve*(1-weights[i]):0;
+    view.pos[1]-=inset*.82+upper*.56;
+    view.pos[2]*=1-inset-upper*1.12;
+   });
+  }
   gpu.draw(views,aspect,weights.reduce((s,x)=>s+x,0),interactive);
   canvas.dataset.ready='true';
  }
@@ -448,23 +547,36 @@ export function mount(canvas,onPick=()=>{}){
  }
  listen('pointerdown',e=>{
    if(!views.length||e.button!==0)return;
-   e.preventDefault();e.stopPropagation();
-   canvas.setPointerCapture(e.pointerId);
+   if(e.pointerType!=='touch'){
+    e.preventDefault();canvas.setPointerCapture(e.pointerId);
+   }
+   e.stopPropagation();
+   if(!pointers.size)axis=e.pointerType==='touch'?'pending':'free';
    const pos=[e.clientX,e.clientY];
    pointers.set(e.pointerId,pos);
    if(pointers.size===1){
-     active=hit(...pos);tap=true;start=pos;
-   }else tap=false;
+     // Project mesh hit targets only once we distinguish drag from scroll.
+     active=-1;tap=true;start=pos;
+   }else {tap=false;axis='pinch';}
    canvas.style.cursor='grabbing';
  });
  listen('pointermove',e=>{
    const old=pointers.get(e.pointerId);
-   if(!old)return;
-   e.preventDefault();e.stopPropagation();
+   if(!old||axis==='scroll'||(axis==='pinch'&&pointers.size<2))return;
    const pinch=pointers.size>1?pinchDistance():0;
    const now=[e.clientX,e.clientY];
-   if(tap&&Math.hypot(now[0]-start[0],now[1]-start[1])<5)return;
-   tap=false;
+   if(tap){
+    const dx=Math.abs(now[0]-start[0]),dy=Math.abs(now[1]-start[1]);
+    if(Math.max(dx,dy)<6)return;
+    tap=false;
+    if(axis==='pending'){
+     axis=dx>dy*1.15?'orbit':'scroll';
+     if(axis==='scroll')return;
+    }
+    if(focus<0)active=hit(...start);
+   }
+   if(e.pointerType!=='touch')e.preventDefault();
+   e.stopPropagation();
    pointers.set(e.pointerId,now);
    if(pinch)move(0,0,pinchDistance()/pinch,focus);
    else{
@@ -477,16 +589,20 @@ export function mount(canvas,onPick=()=>{}){
   e.stopPropagation();
   if(pointers.size===0){
    canvas.style.cursor='grab';
-   if(e.type==='pointerup'&&tap&&active>=0){
-     const next=active===focus?-1:active;
+   if(e.type==='pointerup'&&tap&&start&&Math.hypot(e.clientX-start[0],e.clientY-start[1])<8){
+    const picked=hit(...start);
+    if(picked>=0){
+     const next=picked===focus?-1:picked;
      select(next);onPick(next);
+    }
    }
-   active=-1;tap=false;stopMotion();
+   active=-1;tap=false;
+   if(moving)stopMotion();
   }
  }
  for(const name of ['pointerup','pointercancel','lostpointercapture'])listen(name,release);
  listen('wheel',e=>{
-   if(!gpu)return;
+   if(!gpu||(!e.ctrlKey&&canvas.closest('[data-scroll-story]')))return;
    e.preventDefault();e.stopPropagation();
    const pixels=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?240:1);
    move(0,0,Math.exp(limit(-pixels*.00155,-.38,.38)),focus);
@@ -502,11 +618,13 @@ export function mount(canvas,onPick=()=>{}){
   disposed=true;ctl.abort();resize.disconnect();cancelAnimationFrame(request);clearTimeout(frameTimer);
   for(const id of pointers.keys())if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);
   pointers.clear();canvas.style.touchAction=oldTouch;canvas.style.cursor=oldCursor;
-  gpu?.destroy();gpu=assets=images=null;delete canvas.dataset.ready;
+  flow.destroy();gpu?.destroy();
+  gpu=assets=images=animation=null;views=[];
+  canvas.width=canvas.height=1;delete canvas.dataset.ready;
  }
  const ready=Promise.all([
    Promise.all([0,1,2,3].map(i=>loadPart(i,signal))),
-   Promise.all(surfaces.map(loadSurface))
+   Promise.all(surfaces.map(name=>loadSurface(name,signal)))
  ]).then(([parts,imgs])=>{
   if(disposed)return;
   assets=parts;images=imgs;
@@ -521,5 +639,5 @@ export function mount(canvas,onPick=()=>{}){
   animation=null;focus=v.focus;zoom=v.zoom;turns=v.turns;
   weights=weights.map((_,i)=>+(i===focus));stopMotion();
  }
- return {ready,select,reset,nudge,destroy,snapshot,restore};
+ return {ready,select,setResistance,reset,nudge,destroy,snapshot,restore};
 }
