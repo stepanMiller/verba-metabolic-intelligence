@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: verba-qa-${{ github.ref }}
+  group: verba-review-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   qa:
@@ -53,6 +53,6 @@ jobs:
         with:
           persist-credentials: false
       - name: Prepare Safari WebDriver on temporary macOS runner
-        run: /usr/bin/safaridriver --enable
+        run: sudo -n /usr/bin/safaridriver --enable
       - name: Exercise the lecture with the system Safari driver
         run: python3 -u qa/safari.py

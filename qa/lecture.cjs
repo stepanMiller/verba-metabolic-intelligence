@@ -174,6 +174,12 @@ const run = async (browser,label,width,height,touch,base) => {
       gl?.getExtension('WEBGL_lose_context')?.loseContext();
       return info;
     }));
+    Object.assign(metrics,await page.evaluate(()=>{
+      const resources=performance.getEntriesByType('resource');
+      const scriptOrModel=resources.filter(r=>/\/(cell|map)\//.test(r.name));
+      return {initialBytes:resources.reduce((sum,r)=>sum+r.transferSize,0),modelRequestsAtCover:scriptOrModel.length};
+    }));
+    verify(metrics.modelRequestsAtCover===0,'Model resources fetched on cover');
     verify(metrics.story===touch,'Unexpected scroll-story mode '+JSON.stringify(metrics));
     await check('author',async()=>{
       const ok=await page.evaluate(()=>[...document.querySelectorAll('body *')].some(el=>{
@@ -257,6 +263,13 @@ const run = async (browser,label,width,height,touch,base) => {
         }
       });
     }
+    if(!touch&&label==='Chrome')await check('end of film',async()=>{
+      await section(24).locator('[data-a=film]').click();
+      await page.waitForFunction(()=>document.querySelector('dialog video').currentTime>.05);
+      await page.locator('dialog video').evaluate(v=>{v.currentTime=v.duration-1.2});
+      await page.waitForFunction(()=>document.querySelector('dialog video').ended);
+      await page.keyboard.press('Escape');metrics.endOfFilm=true;
+    });
     if(touch&&metrics.gl.length===4)await check('restore after rotation',async()=>{
       await go(9);
       await page.waitForFunction(zoom=>document.querySelector('section.active')?.model?.snapshot().zoom>=zoom,cdp?1.01:0.1);
