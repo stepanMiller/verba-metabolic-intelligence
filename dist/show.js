@@ -63,7 +63,7 @@ function art(d){
  if(k==='risk'||k==='habits'){
    const first=k==='risk'?'pressure':'walk'
    const portrait=k==='risk'?'<img class="person" loading="lazy" src="art/hero.webp" alt="">':''
-   return '<figure class="art">'+portrait+'<div class="feature"><img class="artwork" loading="lazy" src="art/'+first+'.webp" alt=""></div></figure>'
+   return '<figure class="art">'+portrait+'<div class="feature"><img class="artwork" loading="eager" src="art/'+first+'.webp" alt=""></div></figure>'
  }
  let cap=(k==='heart'||m||k==='gland')?'<figcaption>'+(m?btn('excerpt',captions[k],'play','playcut'):alt)+'</figcaption>':''
  return '<figure class="art"><img class="artwork" loading="'+(scrollMode&&k?'lazy':'eager')+'" src="art/'+a+'.webp" alt="'+alt+'" draggable="false">'+(m?'<video playsinline muted preload="none" src="art/'+m+'.mp4" aria-label="'+captions[k]+'"></video>':'')+cap+'</figure>'
@@ -167,8 +167,10 @@ function setChoice(i,s=$('.active',stage)){
    let im=$('.artwork',s),src='art/'+alt[k][i]+'.webp'
    im.alt=desc[k]?.[i]||interactions[k][i][0]
    if(im.getAttribute('src')!==src){
+     im.loading='eager'
+     im.getAnimations?.().forEach(a=>a.cancel())
      im.src=src
-     if(!less)im.animate([{opacity:.25},{opacity:1}],{duration:490,easing:'ease-out'})
+     if(!less&&!scrollMode)im.animate([{opacity:.25},{opacity:1}],{duration:490,easing:'ease-out'})
    }
  }
  if(k==='test'&&i) $('video',s)?.pause()
