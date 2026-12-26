@@ -62,8 +62,8 @@ html.story:has(dialog[open]){overflow:hidden}
  .story #stage :is(.torso,.portrait,.cover) .art img{width:100%;left:0;top:0;object-position:80% top;height:144%;transform:none}
  .story #stage .torso .art img{height:190%;top:-87%;object-position:92% 78%}
  .story #stage .torso:is([data-choice="2"],[data-n="13"][data-choice="1"]) .art img{mask-image:none;object-position:center;top:0;height:100%}
- .story #stage section[data-n="4"] .art img{left:0;width:100%;mask-image:radial-gradient(ellipse 53% 37%,#000 60%,transparent 98%)}
- .story #stage section[data-n="18"] .art .feature{width:62%;inset:16% auto 0 0}
+
+
  .story #stage section[data-n="18"] .art .feature img{height:100%;object-position:center}
  .story #stage section[data-n="18"][data-choice="3"] .art .feature{width:100%;inset:0;mask-image:none}
  .story #stage section[data-n="18"][data-choice="3"] .art .feature img{object-position:center 24%}
@@ -124,4 +124,44 @@ html.story:has(dialog[open]){overflow:hidden}
  .story .lab .choices button,.story .lab .pick button{font-size:12px}
  .story .lab .pick{column-gap:3px}
  .story .actions{gap:10px}
+}
+:root{--liver-matte:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 551 307'%3E%3Cdefs%3E%3Cfilter id='m' x='-20%25' y='-20%25' width='140%25' height='140%25'%3E%3CfeGaussianBlur stdDeviation='1.2'/%3E%3C/filter%3E%3C/defs%3E%3Cpath filter='url(%23m)' d='M64 287 Q49 246 51 163 Q52 56 140 19 Q181 1 250 3 Q288 3 361 18 Q378 18 387 26 Q446 11 514 38 Q536 53 516 69 Q508 73 500 90 Q484 130 413 164 Q355 205 337 193 Q318 247 278 230 Q261 243 235 258 Q200 285 169 280 Q143 284 100 301 Q70 311 64 287Z'/%3E%3C/svg%3E")}
+/* A soft matte traced on the source liver photograph in its own 551 × 307 space. */
+.frame[data-n="4"] .art{isolation:isolate}
+#stage .frame[data-n="4"] .art .artwork{
+ left:6%;width:91%;top:0;object-position:center;mix-blend-mode:normal;
+ mask-image:var(--liver-matte);
+ mask-repeat:no-repeat;mask-position:center;mask-size:contain;
+ filter:drop-shadow(0 20px 19px #89221824)
+}
+#stage .frame[data-n="4"] .art:after{background:radial-gradient(ellipse 50% 12% at 50% 77%,#65271c12,transparent);z-index:-1}
+.story #stage section[data-n="4"] .art .artwork{width:100%;left:0;mask-image:var(--liver-matte)}
+.portrait[data-n="18"]:not([data-choice="3"]) .art .feature{width:min(31vw,48vh);inset:34% 24% 14% auto}
+.portrait[data-n="18"] .art .person{transform:scale(1);top:0;height:110%;object-position:69% top}
+.portrait[data-n="18"] .art:after{background:linear-gradient(90deg,var(--paper) 4%,#faf6efd9 33%,transparent 54%),linear-gradient(var(--paper),transparent 11%,transparent 80%,var(--paper))}
+@media(orientation:portrait),(max-width:550px){
+ .story #stage section[data-n="18"]:not([data-choice="3"]) .art .feature{width:52%;inset:39% auto 1% -1%}
+ .story #stage section[data-n="18"] .art .person{object-position:67% top}
+ .story #stage section[data-n="4"] .art{height:clamp(218px,33svh,540px)}
+ .story #stage section[data-n="18"] .art:after{background:linear-gradient(var(--bg),transparent 6%,transparent 80%,var(--bg) 99%)}
+}
+
+.space .relations{transition:opacity .2s ease}
+.space canvas[data-returning]~.relations{opacity:0;transition:none}
+.story #stage section .art{mask-image:linear-gradient(transparent,#000 4%,#000 95%,transparent)}
+.story #stage section.frame:not([data-n="17"]) .art:after{inset:-3px}
+.story #stage section .art .feature{mask-image:linear-gradient(transparent,#000 4%,#000 96%,transparent)}
+.story #stage section[data-n="18"]:not([data-choice="3"]) .art .feature{mask-image:radial-gradient(ellipse 49% 50%,#000 42%,#000a 64%,transparent 99%)}
+.story #stage section[data-n="18"][data-choice="3"] .art .feature{mask-image:linear-gradient(90deg,transparent,#000 28%)}
+@media(orientation:portrait),(max-width:550px){
+ .story #stage section[data-n="18"][data-choice="3"] .art .feature{mask-image:none}
+ .story #stage section.frame:not([data-n="17"]) .art:after{background:linear-gradient(var(--bg) 1%,transparent 15%,transparent 78%,var(--bg) 99%)}
+ .story #stage section[data-n="4"] .art:after{background:radial-gradient(ellipse 44% 12% at 50% 84%,#65271c12,transparent)}
+}
+@media(orientation:landscape) and (max-height:460px){
+ .story .actions{gap:2vw;margin-top:2.5svh}
+ .story .cover .author{margin-top:.63em}
+ .story #stage section.cover article{padding-block:.3em}
+ .story .lab .choices button,.story .lab .pick button,.story .choices button{min-height:36px}
+ .story .cover .actions .watch small{display:none}
 }

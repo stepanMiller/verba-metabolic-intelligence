@@ -142,12 +142,12 @@ function setChoice(i,s=$('.active',stage)){
  choice=i;options.forEach((b,x)=>b.setAttribute('aria-pressed',x===i))
  s.dataset.choice=i
  if(k==='chart'){updateGraph(s);return}
- if(k==='cell'||k==='map'){reduced=!!i;lab?.setResistance?.(reduced);updateLab();return}
+ if(k==='cell'||k==='map'){reduced=!!i;if(k==='cell')lab?.setResistance?.(reduced);updateLab();return}
  $('.answer',s).textContent=interactions[k][i][1]
  if(k==='balance')$('h2',s).innerHTML=i?'Глюкоза может <em>повыситься.</em>':d[1]
  const alt={fat:['hero','tile4'],tour:['hero','hero','tile1'],exercise:['tile1','fibre'],habits:['walk','food','sleep'],risk:['pressure','lipids','smoke','family']}
  const desc={
-   habits:['Работа мышц бедра при ходьбе','Завтрак с овсяными хлопьями и ягодами','Ночной отдых'],
+   habits:['Работа мышц бедра при ходьбе','Овсяная каша с грушей и ягодами','Ночной отдых'],
    risk:['Сердце и аорта','Атеросклеротическая бляшка в стенке артерии','Внутренняя поверхность кровеносного сосуда','Два поколения семьи']
  }
  if(k==='habits'){
@@ -175,7 +175,7 @@ function graph(){
  const plot=(name,i)=>'<div class="plot"><h3>'+name+'</h3><svg preserveAspectRatio="none" viewBox="0 0 500 110" role="img" aria-label="'+name+' после еды"><path class="grid" d="M4 5H496M4 55H496M4 105H496"/><path class="base"/><path class="trace"/><path class="ruler"/><circle r="5"/></svg></div>'
  return '<div class="graph"><div class="legend"><b>Выбранный ответ</b><span>Обычный ответ</span></div>'+plot('Глюкоза')+plot('Инсулин')+'<input id="meal" aria-label="Время после еды" type="range" min="0" max="100" value="36"><div class="under"><span>До еды</span><span>После еды</span><span>Позже</span></div><p class="fine">Учебный пример. Шкалы условны и различаются. Это не результаты анализов.</p></div>'
 }
-function initGraph(){const sl=$('#meal');sl.oninput=()=>updateGraph(sl.closest('section'))}
+function initGraph(){const sl=$('#meal',scrollMode?stage:$('.active'));sl.oninput=()=>updateGraph(sl.closest('section'))}
 function updateGraph(s=$('.active')){
  let choice=+s.dataset.choice,t=+$('#meal',s).value/100;$('.legend b',s).textContent=['Обычный ответ','Компенсация','Её недостаточно'][choice];$('.legend span',s).hidden=choice===0;$('.answer',s).textContent=glucose[t<.09?0:t<.58?1:2][choice]
  $$('.plot',s).forEach((p,j)=>{
@@ -192,7 +192,7 @@ function labControls(k){
  const mode=press('Чувствительность к инсулину',['Обычная','Сниженная'],+reduced)
  return '<p class="micro">Чувствительность к инсулину</p>'+mode+
  (k==='cell'?'<h3 class="phase"></h3><p class="answer"></p><div class="scrub">'+btn('play','Пуск','play','circle',true)+'<input class="timeline" type="range" min="0" max="1000" value="50" aria-label="Фаза клеточного ответа">'+btn('again','Повторить','reset','',true)+'</div><div class="steps">'+['Рецептор','Сигнал','GLUT4','Глюкоза'].map((p,i)=>'<button data-a="phase'+i+'">'+p+'</button>').join('')+'</div><p class="fine">Подача инсулина одинакова. Время, размеры и число молекул условны.</p>':
- '<div class="pick">'+organNames.map((n,i)=>'<button data-a="organ'+i+'">'+n+'</button>').join('')+'</div><p class="answer" aria-live="polite"></p><p class="fine">Стрелки показывают обмен через кровь. Положение и размеры образцов условны.</p>')
+ '<div class="pick">'+organNames.map((n,i)=>'<button data-a="organ'+i+'">'+n+'</button>').join('')+'</div><p class="answer" aria-live="polite"></p><p class="fine">Стрелки показывают обмен через кровь. Размеры образцов условны.</p>')
 }
 const phases=['Связывание','Передача сигнала','Переносчики GLUT4','Вход глюкозы']
 const phaseText=[
@@ -242,7 +242,7 @@ async function buildLab(s){
     obj.setResistance?.(!!s.weak)
     obj.select(s.selected)
   }
-  if(s.pose)obj.restore(s.pose)
+  if(s.pose){if(k==='map')s.pose.focus=s.selected;obj.restore(s.pose)}
   status.hidden=true;update()
   const restore=()=>{if(s.ticket===id)status.hidden=true}
   const lost=()=>{if(s.ticket===id){status.hidden=false;status.textContent='Графика приостановлена. ';status.insertAdjacentHTML('beforeend',btn('reload','Загрузить заново','reset','line'))}}
@@ -330,7 +330,7 @@ function popup(k){
   title="Материалы лекции"
   content='<p>Лекция для взрослых. Это учебные примеры. Выбор исследований и оценка результатов требуют индивидуальной консультации врача.</p><h3>Медицинские источники</h3>'+sourceList(refs.map((_,i)=>i+1))+
   '<h3>Клиническая редакция</h3><p>До показа пациентам требуется согласовать с врачом VERBA модель GLUT4 и пределы её упрощения, сценарии компенсации, показания и ограничения анализов, безопасность нагрузки.</p>'+
-  '<h3>Визуальные материалы</h3><p>Степан Миллер · MILLER Studio для VERBA. Раскадровка Metabolic Intelligence, VERBA Heart, фильм VERBA IR v4. Сцену завтрака сняли Los Muertos Crew, <a href="https://www.pexels.com/license/" target="_blank" rel="noreferrer">Pexels</a>. Бытовой эпизод иллюстративный, состояние здоровья участников не описывается.</p><p>Анатомическая основа карты и фильма предоставлена BodyParts3D, The Database Center for Life Science (CC BY-SA 2.1 Japan) и Z-Anatomy (CC BY-SA 4.0). Адаптация MILLER Studio, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>. <a target="_blank" href="./map/licence-anatomie.txt">Атрибуция</a>. Микроскопические процессы представлены в условном масштабе. <a target="_blank" href="./OFL.txt">Лицензия шрифтов</a>.</p>'
+  '<h3>Визуальные материалы</h3><p>Степан Миллер · MILLER Studio для VERBA. Раскадровка Metabolic Intelligence, VERBA Heart, фильм VERBA IR v4. Сцену завтрака сняли Los Muertos Crew, <a href="https://www.pexels.com/license/" target="_blank" rel="noreferrer">Pexels</a>. Бытовой эпизод иллюстративный, состояние здоровья участников не описывается.</p><p>Анатомическая основа карты и фильма предоставлена BodyParts3D, The Database Center for Life Science (CC BY-SA 2.1 Japan) и Z-Anatomy (CC BY-SA 4.0). Адаптация MILLER Studio, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>. <a target="_blank" href="./map/licence-anatomie.txt">Атрибуция</a>. Микроскопические процессы представлены в условном масштабе. В главах 9 и 11 использованы также иллюстрации, созданные с применением ИИ. Изображения людей не описывают состояние их здоровья. <a target="_blank" href="./OFL.txt">Лицензия шрифтов</a>.</p>'
  }else if(k==='help'){
   title="Как вести лекцию"
   content='<p>На телефоне и планшете листайте лекцию по вертикали. На компьютере используйте стрелки. Содержание позволяет сразу перейти к нужной главе.</p><p>В главах 05 и 06 начните движение пальцем по горизонтали для поворота модели. Вертикальное движение прокручивает страницу даже над моделью. Для масштаба используйте два пальца или колесо. «Осмотреть» запоминает текущий шаг. «К лекции» возвращает объяснение на паузе.</p><div class="keys">'+[['← →','Предыдущий и следующий план'],['Пробел','Пуск и пауза процесса или видео'],['1 / 2','Первое и второе состояния'],['R','Исходный ракурс'],['+ / −','Приблизить или отдалить'],['N / M','Заметки врача и главы'],['F','На весь экран'],['Esc','Закрыть окно или выйти из осмотра']].map(([x,y])=>'<div><b>'+x+'</b>'+y+'</div>').join('')+'</div><p>Стрелки в области 3D управляют камерой. Чтобы продолжить лекцию с клавиатуры, верните фокус за пределы модели клавишей Tab.</p>'+btn('motion',less?'Включить плавные переходы':'Уменьшить движение','eye','line')

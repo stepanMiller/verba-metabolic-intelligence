@@ -476,6 +476,8 @@ export function mount(canvas,onPick=()=>{}){
    if(f===1)animation=null;
    else requestFrame();
   }
+  // The label strip still reserves its measured space while the camera settles.
+  canvas.toggleAttribute('data-returning',focus<0&&!!animation);
   const interactive=moving||!!animation;
   // Cap fill rate while manipulating, then redraw the full mesh at display resolution.
   const pixelBudget=moving?418000:interactive?812000:2890000;
@@ -515,6 +517,7 @@ export function mount(canvas,onPick=()=>{}){
   if(!animation&&focus===i&&zoom===1&&turns.every(([x,y])=>x===0&&y===0))return;
   const crossfade=focus>=0&&i>=0&&i!==focus;
   focus=i;
+  canvas.toggleAttribute('data-returning',i<0&&!reduce&&views.length>0&&!canvas.closest('.still'));
   const startTurns=turns.map(([x,y])=>[Math.atan2(Math.sin(x),Math.cos(x)),y]);
   if(reduce||canvas.closest?.(".still")||!views.length){
     animation=null;weights=weights.map((_,j)=>+(i===j));turns=initial();zoom=1;
@@ -620,7 +623,7 @@ export function mount(canvas,onPick=()=>{}){
   pointers.clear();canvas.style.touchAction=oldTouch;canvas.style.cursor=oldCursor;
   flow.destroy();gpu?.destroy();
   gpu=assets=images=animation=null;views=[];
-  canvas.width=canvas.height=1;delete canvas.dataset.ready;
+  canvas.width=canvas.height=1;delete canvas.dataset.ready;canvas.removeAttribute('data-returning');
  }
  const ready=Promise.all([
    Promise.all([0,1,2,3].map(i=>loadPart(i,signal))),

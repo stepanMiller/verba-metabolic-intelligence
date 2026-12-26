@@ -9,13 +9,17 @@ concurrency:
   cancel-in-progress: true
 jobs:
   qa:
-    name: Local review (${{ matrix.engine }})
+    name: Local review (${{ matrix.engine }} ${{ matrix.group }})
     runs-on: ubuntu-24.04
     timeout-minutes: 14
     strategy:
       fail-fast: false
       matrix:
-        engine: [chromium, webkit]
+        include:
+          - {engine: webkit, group: all}
+          - {engine: chromium, group: desktop}
+          - {engine: chromium, group: phone}
+          - {engine: chromium, group: tablet}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -29,6 +33,6 @@ jobs:
           npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.57.0
           npx --no-install playwright install --with-deps "${{ matrix.engine }}"
       - name: Test local lecture in ${{ matrix.engine }}
-        run: node qa/lecture.cjs "${{ matrix.engine }}"
+        run: node qa/lecture.cjs "${{ matrix.engine }}" "${{ matrix.group }}"
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'

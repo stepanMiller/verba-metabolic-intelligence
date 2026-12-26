@@ -48,7 +48,7 @@ const run = async (browser,label,width,height,touch,base) => {
   page.on('response',r=>{if(r.status()>=400)issue('HTTP '+r.status()+' '+new URL(r.url()).pathname)});
   const browserErrors=[];
   page.on('console',e=>{if(e.type()==='error')browserErrors.push(e.text().slice(0,180))});
-  await context.route('**/*',r=>r.request().url().startsWith(base+'/')?r.continue():r.abort());
+  await context.route('**/*',r=>/^(blob:|data:)/.test(r.request().url())||r.request().url().startsWith(base+'/')?r.continue():r.abort());
   const cdp = touch&&engine==='chromium'?await context.newCDPSession(page):null;
   const metrics={plans:0,gl:[],choices:0,gestures:[],maxOverflow:0,film:'unverified'};
   // Desktop keeps the original canvas mounted for both plans of a chapter.
@@ -87,6 +87,9 @@ const run = async (browser,label,width,height,touch,base) => {
       caveat('WebGL2 unavailable on runner, fallback only '+n);return;
     }
     const canvas=s.locator('canvas');
+    if(n===11){
+      await page.waitForFunction(()=>!!document.querySelector('section.active .exchange:not([hidden])'));
+    }
     const g=await canvas.evaluate(c=>{
       const gl=c.getContext('webgl2');
       return {w:gl?.drawingBufferWidth,h:gl?.drawingBufferHeight,lost:gl?.isContextLost(),touch:getComputedStyle(c).touchAction};
@@ -110,6 +113,12 @@ const run = async (browser,label,width,height,touch,base) => {
           if(await pressed(organ)!=='true')await organ.click();
           verify(await pressed(organ)==='true','Organ '+i);
         }
+        await s.locator('[data-a=view]').click();
+        await page.waitForFunction(()=>{
+          const rel = document.querySelector('section.active .relations');
+          return rel&&!rel.hidden&&getComputedStyle(rel).opacity==='1'&&!document.querySelector('section.active canvas[data-returning]');
+        });
+        verify((await s.locator('.relations span').count())===4,'Map overview labels');
       }
       if(cdp){
         await go(n);
@@ -157,7 +166,7 @@ const run = async (browser,label,width,height,touch,base) => {
         +s.dataset.n===i&&s.offsetHeight>30&&(!i||s.getBoundingClientRect().top>a[i-1].getBoundingClientRect().top)));
       verify(ordered,'Cover + 24 vertically ordered plans expected');
     }
-    if(height>width||!touch)await check('film',async()=>{
+    await check('film',async()=>{
       await page.locator('[data-a="film"]:visible').first().click();
       try{
         const v=page.locator('dialog video');await v.waitFor();
@@ -207,6 +216,10 @@ const run = async (browser,label,width,height,touch,base) => {
           verify(await s.locator('.plot .trace[d]').count()===2,'Glucose and insulin curves');
         }
       });
+      if(n===14&&touch)await check('offscreen release',async()=>{
+        await page.waitForFunction(()=>[...document.querySelectorAll('section.lab')].every(s=>!s.model&&!s.ticket));
+        metrics.released=true;
+      });
       if(n===24)await check('questions',async()=>{
         const q=section(24).locator('.qList button');verify(await q.count()===3,'Question count');
         for(let i=0;i<3;i++){
@@ -232,8 +245,10 @@ const run = async (browser,label,width,height,touch,base) => {
       for(const [w,h,t] of sizes) await run(browser,name,w,h,t,base);
     }finally{await browser.close()}
   };
-  await runEngine(engine,sizes);
-  if(engine==='chromium'){
+  const group = process.argv[3]||'all';
+  const selected = sizes.filter(([,h],i)=>group==='all'||(group==='desktop'?i===0:group==='phone'?i===1||i===2:i===3||i===4));
+  await runEngine(engine,selected);
+  if(engine==='chromium'&&(group==='all'||group==='desktop')){
     if(fs.existsSync('/opt/google/chrome/chrome'))await runEngine('Chrome',[sizes[0]],'chrome');
     else limits.add('Stable Chrome absent from runner');
   }
