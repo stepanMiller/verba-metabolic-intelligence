@@ -123,7 +123,10 @@ const run = async (browser,label,width,height,touch,base) => {
         await play.click();
       }else{
         const flow=s.locator('[data-a="flow"]');
-        if(!(await flow.getAttribute('title')).startsWith('Приостановить'))await flow.click();
+        // Start a fresh full cycle instead of racing the end of the initial animation.
+        await page.waitForFunction(()=>document.querySelector('section.active [data-a=flow]')?.title.startsWith('Повторить'),null,{timeout:12000});
+        await flow.click();
+        verify((await flow.getAttribute('title')).startsWith('Приостановить'),'Flow did not replay');
         await flow.click();
         verify((await flow.getAttribute('title')).startsWith('Продолжить'),'Flow did not pause');
         await flow.click();
@@ -232,19 +235,24 @@ const run = async (browser,label,width,height,touch,base) => {
         const s=section(n),choices=s.locator('.choices button');
         const count=await choices.count();
         verify(count===counts[n],'Choices '+count);
-        const answers=new Set();
+        const answers=new Set(),riskRows=[];
         for(let i=0;i<count;i++){
           const b=choices.nth(i);await b.click();verify(await pressed(b)==='true','Option '+i);metrics.choices++;
           answers.add((await s.locator('.answer').innerText()).trim());
           const art={18:['pressure','lipids','smoke','family'],22:['walk','food','sleep']}[n];
           if(art){
             await capture(n,'-'+art[i]);
+            if(n===18)riskRows.push(await s.locator('.choices').evaluate(el=>el.offsetTop));
             const im=s.locator('.artwork');
             verify(await im.getAttribute('src')==='art/'+art[i]+'.webp','Illustration '+i);
             verify(await im.evaluate(async el=>{await el.decode();return el.naturalWidth>0&&el.getBoundingClientRect().width>0}),'Broken image '+i);
           }
         }
         verify(!answers.has('')&&answers.size===count,'Expected different explanations');
+        if(n===18){
+          metrics.riskRowShift=Math.max(...riskRows)-Math.min(...riskRows);
+          verify(metrics.riskRowShift<=1,'Risk switch displacement '+riskRows.join(','));
+        }
         if(n===15){
           const graph=s.locator('input[type="range"]');
           await graph.press('End');verify(await graph.inputValue()==='100','Timeline');

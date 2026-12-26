@@ -191,3 +191,9 @@ html.story:has(dialog[open]){overflow:hidden}
  .story .lab .viewer button{min-width:36px}
  .story .lab .viewer{gap:1px;padding-inline:.25em}
 }
+
+/* Keep all four risk controls at a fixed baseline, including the two-line LDL legend. */
+@media(orientation:landscape) and (min-width:551px){
+ [data-n="18"] .detail-key{min-height:2.86em}
+ [data-n="18"][data-choice="3"] article .out{min-height:calc(4.55em + 4.16 * var(--small))}
+}
